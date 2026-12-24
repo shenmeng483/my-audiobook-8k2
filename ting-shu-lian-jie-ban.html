@@ -1,0 +1,2241 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-title" content="听书" />
+<meta name="theme-color" content="#f3ecd9" />
+<!-- 百度语音接口会拒绝带外部 Referer 的请求，必须全站不发 Referer 才能直连 -->
+<meta name="referrer" content="no-referrer" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%236b5136'/%3E%3Ctext x='50' y='66' font-size='44' text-anchor='middle' fill='%23f7f1de' font-family='serif'%3E%E5%90%AC%3C/text%3E%3C/svg%3E" />
+<title>听书</title>
+<style>
+  :root{
+    --paper:#f3ecd9; --paper2:#efe5cb; --ink:#2e2a22; --ink2:#7a6f58;
+    --brown:#6b5136; --brown2:#57402a; --line:#ddd0b2; --hl:#e8d9ae;
+    --card:#faf5e6; --danger:#b3402e; --ok:#3d7a44;
+    --shelf-bg:#f6f6f4; --shelf-card:#ffffff; --mini-bg:#e3e6ee;
+    --serif:"Songti SC","STSong","Noto Serif SC","SimSun",serif;
+    --sans:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+  }
+  body.night{
+    --paper:#17181c; --paper2:#1e2026; --ink:#d8d2c4; --ink2:#8f8a7c;
+    --brown:#a9825a; --brown2:#c09a6d; --line:#33363f; --hl:#3a3524;
+    --card:#21232a; --danger:#e07a63; --ok:#7fc48a;
+    --shelf-bg:#141518; --shelf-card:#21232a; --mini-bg:#2c2f38;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--shelf-bg); color:var(--ink); font-family:var(--sans);
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+    transition:background .25s,color .25s;
+  }
+  button{font-family:inherit;cursor:pointer;color:inherit;background:none;border:none;min-height:40px}
+  .hidden{display:none!important}
+
+  /* ---------- shelf（封面网格） ---------- */
+  .shelf{max-width:760px;margin:0 auto;padding:14px 20px 130px}
+  .shelf-top{display:flex;align-items:center;min-height:48px}
+  .shelf-top h1{
+    flex:1;text-align:center;font-family:var(--serif);font-size:19px;
+    margin:0;font-weight:600;letter-spacing:.3em;text-indent:.3em;
+  }
+  .icon-btn{
+    width:44px;height:44px;font-size:22px;color:var(--ink);border-radius:50%;
+    display:flex;align-items:center;justify-content:center;flex-shrink:0;
+  }
+  .icon-btn:active{background:var(--paper2)}
+  .btn{
+    display:inline-flex;align-items:center;gap:6px;padding:9px 16px;border-radius:999px;
+    border:1px solid var(--line);background:var(--card);font-size:14px;min-height:40px;
+  }
+  .btn.primary{background:var(--brown);border-color:var(--brown);color:#f7f1de}
+  body.night .btn.primary{color:#17181c}
+  .btn:active{opacity:.75}
+  .overview{
+    width:100%;margin-top:16px;background:var(--shelf-card);border-radius:20px;
+    padding:16px;display:flex;align-items:center;gap:16px;text-align:left;
+    box-shadow:0 2px 14px rgba(60,50,30,.07);min-height:110px;
+  }
+  body.night .overview{box-shadow:none;border:1px solid var(--line)}
+  .ov-collage{
+    width:78px;height:78px;flex-shrink:0;display:grid;
+    grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:4px;
+  }
+  .ov-cell{border-radius:6px;overflow:hidden;background:var(--paper2);position:relative}
+  .ov-cell img{width:100%;height:100%;object-fit:cover;display:block}
+  .ov-cell .cell-char{
+    position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    font-family:var(--serif);font-size:17px;
+  }
+  .ov-main{flex:1;min-width:0}
+  .ov-count{font-family:var(--serif);font-size:21px;font-weight:600}
+  .ov-sub{color:var(--ink2);font-size:13px;margin-top:6px;line-height:1.6;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ov-chev{color:var(--ink2);font-size:20px;flex-shrink:0}
+  .empty{margin-top:44px;text-align:center;color:var(--ink2);line-height:1.9;font-size:15px}
+  .empty .big{font-family:var(--serif);font-size:22px;color:var(--ink);margin-bottom:6px}
+  .book-grid{
+    margin-top:28px;display:grid;gap:24px 16px;
+    grid-template-columns:repeat(auto-fill,minmax(104px,1fr));
+  }
+  .book-card{text-align:left;padding:0;min-height:0;cursor:pointer}
+  .cover{
+    position:relative;aspect-ratio:5/7;border-radius:10px;overflow:hidden;
+    box-shadow:0 4px 16px rgba(60,50,30,.16);background:var(--paper2);
+  }
+  .cover img{width:100%;height:100%;object-fit:cover;display:block}
+  .cover-gen{
+    position:absolute;inset:0;padding:14px 12px;display:flex;flex-direction:column;
+  }
+  .cover-gen .gen-line{width:26px;height:2px;margin-bottom:12px;opacity:.75}
+  .cover-gen .gen-title{
+    font-family:var(--serif);font-size:17px;line-height:1.55;font-weight:600;
+    display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;
+    word-break:break-all;
+  }
+  .cover-gen .gen-author{margin-top:auto;font-size:11.5px;opacity:.8;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cover-badge{
+    position:absolute;top:8px;right:8px;background:#3d8b6d;color:#fff;
+    font-size:10px;padding:2px 7px;border-radius:5px;letter-spacing:.08em;z-index:2;
+  }
+  .add-cover{
+    aspect-ratio:5/7;border-radius:10px;border:1.5px dashed var(--line);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
+    color:var(--ink2);font-size:13.5px;background:transparent;width:100%;
+  }
+  .add-cover .plus{font-size:30px;line-height:1;color:var(--brown)}
+  .book-name{
+    margin-top:10px;font-size:15px;line-height:1.45;color:var(--ink);
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+    word-break:break-all;min-height:2.9em;
+  }
+  .book-meta-row{display:flex;align-items:center;justify-content:space-between;margin-top:2px}
+  .book-pct{color:var(--ink2);font-size:12.5px}
+  .more-btn{color:var(--ink2);font-size:16px;padding:2px 8px;min-height:30px;border-radius:8px}
+  .more-btn:active{background:var(--paper2)}
+  .del-row{display:flex;gap:8px;margin-top:4px}
+  .del-btn{
+    font-size:12.5px;color:var(--danger);border:1px solid var(--line);
+    border-radius:999px;padding:5px 14px;min-height:32px;background:var(--shelf-card);
+  }
+  .del-btn.confirm{background:var(--danger);color:#fff;border-color:var(--danger)}
+  .shelf-note{margin-top:40px;color:var(--ink2);font-size:12.5px;line-height:1.8;text-align:center}
+
+  /* ---------- 迷你播放条 ---------- */
+  .mini{
+    position:fixed;left:16px;z-index:25;cursor:pointer;
+    bottom:calc(16px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    max-width:calc(100vw - 32px);
+    display:flex;align-items:center;gap:12px;
+    background:var(--mini-bg);border-radius:999px;padding:8px 10px 8px 8px;
+    box-shadow:0 8px 28px rgba(40,35,25,.25);
+  }
+  .mini-thumb{
+    width:48px;height:48px;border-radius:50%;overflow:hidden;flex-shrink:0;
+    position:relative;background:var(--paper2);
+  }
+  .mini-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+  .mini-thumb .cell-char{
+    position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    font-family:var(--serif);font-size:20px;
+  }
+  .mini-text{min-width:0;max-width:180px}
+  .mini-title{font-size:14px;font-weight:600;color:var(--ink);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mini-sub{font-size:11.5px;color:var(--ink2);margin-top:2px;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mini-play{
+    width:44px;height:44px;border-radius:50%;flex-shrink:0;
+    border:1.5px solid var(--ink2);color:var(--ink);font-size:15px;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .mini-close{
+    width:36px;height:36px;border-radius:50%;flex-shrink:0;
+    color:var(--ink2);font-size:18px;display:flex;align-items:center;justify-content:center;
+  }
+  .mini-play:active,.mini-close:active{background:rgba(120,110,90,.18)}
+
+  /* ---------- reader（分页） ---------- */
+  body.reading{overflow:hidden;background:var(--paper)}
+  .reader{
+    max-width:760px;margin:0 auto;padding:0 22px;
+    height:100vh;height:100dvh;display:flex;flex-direction:column;
+    padding-bottom:calc(112px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+  }
+  .reader-top{
+    background:var(--paper);z-index:5;flex-shrink:0;
+    display:flex;align-items:center;gap:10px;padding:14px 0 10px;
+    border-bottom:1px solid var(--line);
+  }
+  .back{font-size:15px;color:var(--brown);padding:6px 8px 6px 0;min-height:40px}
+  .reader-book{font-family:var(--serif);font-size:16px;font-weight:600;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .reader-pct{color:var(--ink2);font-size:13px;flex-shrink:0}
+  .page-viewport{
+    flex:1;min-height:0;position:relative;overflow:hidden;
+    touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+  }
+  .page-flow{
+    position:relative;height:100%;column-fill:auto;column-gap:0;
+    transition:transform .28s ease;will-change:transform;
+  }
+  .page-flow.no-anim{transition:none}
+  @media (prefers-reduced-motion:reduce){.page-flow{transition:none}}
+  .chapter-title{font-family:var(--serif);font-size:23px;line-height:1.5;margin:26px 0 20px;font-weight:600}
+  .para{font-family:var(--serif);line-height:1.95;text-indent:2em;margin:0 0 1.1em;text-align:justify;word-break:break-all}
+  .sent{border-radius:4px;padding:1px 0;cursor:pointer}
+  .sent.cur{background:var(--hl);box-shadow:0 0 0 3px var(--hl)}
+  .follow-pill{
+    position:absolute;left:50%;transform:translateX(-50%);bottom:14px;z-index:6;
+    background:var(--brown);color:#f7f1de;border-radius:999px;padding:9px 18px;
+    font-size:13.5px;box-shadow:0 4px 16px rgba(60,45,20,.35);min-height:40px;white-space:nowrap;
+  }
+  body.night .follow-pill{color:#17181c}
+  .page-nav{
+    flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:4px;
+    padding:8px 0 2px;border-top:1px solid var(--line);
+  }
+  .page-nav button{
+    font-size:13.5px;color:var(--brown);padding:8px 6px;min-height:40px;white-space:nowrap;border-radius:8px;
+  }
+  .page-nav button:disabled{color:var(--ink2);opacity:.45;cursor:default}
+  .page-nav button:active:not(:disabled){background:var(--paper2)}
+  .chap-pos{color:var(--ink2);font-size:12.5px;white-space:nowrap;text-align:center}
+
+  /* bottom control bar */
+  .dock{
+    position:fixed;left:0;right:0;bottom:0;z-index:20;
+    background:color-mix(in srgb,var(--paper) 92%,transparent);
+    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+    border-top:1px solid var(--line);
+    padding:8px 18px calc(8px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+  }
+  .dock-inner{max-width:760px;margin:0 auto}
+  .dock-row{display:flex;align-items:center;justify-content:space-around}
+  .dock-btn{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;color:var(--ink2);padding:6px 14px;min-width:64px;min-height:48px}
+  .dock-btn .ic{font-size:19px;line-height:1;color:var(--ink)}
+  .dock-btn:active{opacity:.6}
+  .now-line{
+    display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--ink2);
+    padding:2px 2px 6px;min-height:22px;
+  }
+  .now-line .grow{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .listen-btn{
+    position:fixed;right:22px;z-index:21;
+    bottom:calc(158px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    width:68px;height:68px;border-radius:50%;background:var(--brown);color:#f7f1de;
+    font-family:var(--serif);font-size:26px;box-shadow:0 6px 20px rgba(60,45,20,.35);
+    display:flex;align-items:center;justify-content:center;
+  }
+  body.night .listen-btn{color:#17181c}
+  .listen-btn:active{transform:scale(.95)}
+  .listen-btn.playing{background:var(--brown2)}
+
+  /* ---------- sheets ---------- */
+  .mask{position:fixed;inset:0;background:rgba(20,16,8,.45);z-index:30}
+  .sheet{
+    position:fixed;left:0;right:0;bottom:0;z-index:31;background:var(--paper);
+    border-radius:20px 20px 0 0;max-height:82vh;display:flex;flex-direction:column;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  .sheet-head{display:flex;align-items:center;justify-content:space-between;padding:18px 22px 8px}
+  .sheet-head h2{font-family:var(--serif);font-size:20px;margin:0}
+  .sheet-close{font-size:15px;color:var(--brown);padding:8px;min-height:40px}
+  .sheet-body{overflow-y:auto;padding:6px 22px 26px;-webkit-overflow-scrolling:touch}
+  .toc-item{
+    display:flex;justify-content:space-between;gap:14px;width:100%;text-align:left;
+    padding:13px 4px;border-bottom:1px solid var(--line);font-size:15.5px;line-height:1.5;min-height:48px;align-items:center;
+  }
+  .toc-item.cur{color:var(--brown);font-weight:600}
+  .toc-item .n{color:var(--ink2);font-size:12.5px;flex-shrink:0}
+  .set-group{margin:18px 0 4px}
+  .set-label{font-size:13px;color:var(--ink2);margin-bottom:10px;letter-spacing:.05em}
+  .chips{display:flex;flex-wrap:wrap;gap:9px}
+  .chip{
+    padding:9px 16px;border-radius:999px;border:1px solid var(--line);background:var(--card);
+    font-size:14.5px;min-height:42px;
+  }
+  .chip.on{background:var(--brown);border-color:var(--brown);color:#f7f1de}
+  body.night .chip.on{color:#17181c}
+  .slider-row{display:flex;align-items:center;gap:14px}
+  .slider-row output{font-family:var(--serif);font-size:17px;min-width:52px;text-align:right}
+  input[type=range]{flex:1;accent-color:var(--brown);height:40px}
+  .voice-status{font-size:13.5px;line-height:1.7;color:var(--ink2);margin-top:12px}
+  .voice-status b{color:var(--ink)}
+  .voice-status .ok{color:var(--ok);font-weight:600}
+  .voice-status .bad{color:var(--danger);font-weight:600}
+  .toast{
+    position:fixed;left:50%;transform:translateX(-50%);z-index:40;
+    bottom:calc(190px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    background:rgba(35,30,20,.92);color:#f7f1de;padding:11px 20px;border-radius:999px;
+    font-size:14px;max-width:88vw;text-align:center;line-height:1.5;pointer-events:none;
+  }
+  .loading{position:fixed;inset:0;z-index:50;background:var(--paper);display:flex;align-items:center;justify-content:center;font-family:var(--serif);font-size:18px;color:var(--ink2)}
+</style>
+</head>
+<body>
+
+<div id="loading" class="loading">正在打开书架…</div>
+
+<!-- 书架 -->
+<main id="shelfView" class="shelf hidden">
+  <div class="shelf-top">
+    <button class="icon-btn" id="addBtn" type="button" aria-label="添加书籍">＋</button>
+    <h1>书</h1>
+    <button class="icon-btn" id="shelfSettingsBtn" type="button" aria-label="设置">⋯</button>
+  </div>
+  <input id="fileInput" type="file" accept=".txt,.epub,text/plain,application/epub+zip" class="hidden" />
+  <button class="overview hidden" id="overviewCard" type="button" aria-label="打开最近在读的书">
+    <span class="ov-collage" id="ovCollage"></span>
+    <span class="ov-main">
+      <span class="ov-count" id="ovCount">共 0 本</span>
+      <span class="ov-sub" id="ovSub" style="display:block"></span>
+    </span>
+    <span class="ov-chev">›</span>
+  </button>
+  <div id="emptyState" class="empty hidden">
+    <div class="big">书架还是空的</div>
+    点左上角「＋」，选一本下载好的 txt 或 epub<br/>书和进度只存在这台设备的浏览器里
+  </div>
+  <div id="bookList" class="book-grid"></div>
+  <p class="shelf-note">在 Safari 里点分享 →「添加到主屏幕」，以后像 App 一样点开就能听。<br/>换浏览器或清缓存，书和进度会消失，请固定用同一个浏览器。</p>
+</main>
+
+<!-- 阅读 -->
+<main id="readerView" class="reader hidden">
+  <div class="reader-top">
+    <button class="back" id="backBtn" type="button">‹ 书架</button>
+    <div class="reader-book" id="readerBookTitle"></div>
+    <div class="reader-pct" id="readerPct"></div>
+  </div>
+  <div class="page-viewport" id="pageViewport" aria-label="正文，点左右两侧或左右滑动翻页">
+    <div class="page-flow" id="pageFlow">
+      <h2 class="chapter-title" id="chapterTitle"></h2>
+    </div>
+    <button class="follow-pill hidden" id="followBtn" type="button">回到朗读处</button>
+  </div>
+  <div class="page-nav">
+    <button id="prevChapBtn" type="button">‹ 上一章</button>
+    <button id="prevPageBtn" type="button">‹ 上一页</button>
+    <span class="chap-pos" id="chapPos"></span>
+    <button id="nextPageBtn" type="button">下一页 ›</button>
+    <button id="nextChapBtn" type="button">下一章 ›</button>
+  </div>
+</main>
+
+<button id="listenBtn" class="listen-btn hidden" type="button" aria-label="开始或暂停朗读">听</button>
+
+<div id="dock" class="dock hidden">
+  <div class="dock-inner">
+    <div class="now-line">
+      <span class="grow" id="nowLine">点「听」朗读 · 点左右两侧或滑动翻页 · 点中间的句子从那句听</span>
+      <span id="timerLine"></span>
+    </div>
+    <div class="dock-row">
+      <button class="dock-btn" id="tocBtn" type="button"><span class="ic">☰</span>目录</button>
+      <button class="dock-btn" id="prevSentBtn" type="button"><span class="ic">⏮</span>上一句</button>
+      <button class="dock-btn" id="nextSentBtn" type="button"><span class="ic">⏭</span>下一句</button>
+      <button class="dock-btn" id="nightBtn" type="button"><span class="ic">☾</span><span id="nightLabel">夜间</span></button>
+      <button class="dock-btn" id="readerSettingsBtn" type="button"><span class="ic">⚙</span>设置</button>
+    </div>
+  </div>
+</div>
+
+<!-- 迷你播放条：回书架后朗读不中断 -->
+<div id="miniPlayer" class="mini hidden" role="button" aria-label="回到阅读页">
+  <div class="mini-thumb" id="miniThumb"></div>
+  <div class="mini-text">
+    <div class="mini-title" id="miniTitle"></div>
+    <div class="mini-sub" id="miniSub"></div>
+  </div>
+  <button class="mini-play" id="miniPlay" type="button" aria-label="播放或暂停">▶</button>
+  <button class="mini-close" id="miniClose" type="button" aria-label="停止并关闭播放条">×</button>
+</div>
+
+<!-- 目录 -->
+<div id="tocMask" class="mask hidden"></div>
+<section id="tocSheet" class="sheet hidden" aria-label="章节目录">
+  <div class="sheet-head"><h2>目录</h2><button class="sheet-close" id="tocClose" type="button">关闭</button></div>
+  <div class="sheet-body" id="tocBody"></div>
+</section>
+
+<!-- 设置 -->
+<div id="setMask" class="mask hidden"></div>
+<section id="setSheet" class="sheet hidden" aria-label="设置">
+  <div class="sheet-head"><h2>设置</h2><button class="sheet-close" id="setClose" type="button">关闭</button></div>
+  <div class="sheet-body">
+    <div class="set-group">
+      <div class="set-label">音色（联网直连自然语音，断网自动切系统语音）</div>
+      <div class="chips" id="voiceChips"></div>
+      <div style="margin-top:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+        <button class="btn primary" id="testVoiceBtn" type="button">▶ 测试当前音色</button>
+        <span style="font-size:12.5px;color:var(--ink2)">点一下真合成一句，听听通不通</span>
+      </div>
+      <div class="voice-status" id="voiceStatus">还没测试。选好音色点「测试当前音色」，这里会显示实际走的是哪条语音通道。</div>
+    </div>
+    <div class="set-group">
+      <div class="set-label">语速</div>
+      <div class="slider-row">
+        <span style="font-size:13px;color:var(--ink2)">慢</span>
+        <input id="rateRange" type="range" min="0.5" max="2" step="0.1" value="1" />
+        <span style="font-size:13px;color:var(--ink2)">快</span>
+        <output id="rateOut">1.0×</output>
+      </div>
+    </div>
+    <div class="set-group">
+      <div class="set-label">句间隔（句与句之间的小停顿）</div>
+      <div class="chips" id="gapChips"></div>
+    </div>
+    <div class="set-group">
+      <div class="set-label">定时关闭</div>
+      <div class="chips" id="timerChips"></div>
+    </div>
+    <div class="set-group">
+      <div class="set-label">字号</div>
+      <div class="slider-row">
+        <span style="font-size:13px;color:var(--ink2)">小</span>
+        <input id="fontRange" type="range" min="16" max="26" step="1" value="20" />
+        <span style="font-size:15px;color:var(--ink2)">大</span>
+        <output id="fontOut">20</output>
+      </div>
+    </div>
+    <div class="set-group">
+      <div class="set-label">外观</div>
+      <div class="chips">
+        <button class="chip" id="nightChip" type="button">夜间模式</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div id="toast" class="toast hidden"></div>
+<!-- 播放器池：当前句 + 预载下三句，句间不用等合成/下载 -->
+<audio id="player" preload="auto" playsinline referrerpolicy="no-referrer"></audio>
+<audio id="prefetch" preload="auto" playsinline referrerpolicy="no-referrer" class="hidden"></audio>
+<audio id="pool2" preload="auto" playsinline referrerpolicy="no-referrer" class="hidden"></audio>
+<audio id="pool3" preload="auto" playsinline referrerpolicy="no-referrer" class="hidden"></audio>
+
+<script>
+"use strict";
+/* ============================================================
+   听书链接版：单文件、无服务器。
+   书与进度存 IndexedDB，设置存 localStorage。
+   语音：浏览器直连免费自然语音（百度/谷歌/Edge 神经语音），
+   全部失败时回退系统 speechSynthesis。
+   ============================================================ */
+var $ = function (id) { return document.getElementById(id); };
+
+/* ---------- 设置 ---------- */
+var settings = { voice: "female", rate: 1, night: false, font: 20, timer: 0, gap: 0.2 };
+try {
+  var saved = JSON.parse(localStorage.getItem("tingshu-settings") || "{}");
+  for (var k in saved) settings[k] = saved[k];
+} catch (e) {}
+function saveSettings() {
+  try { localStorage.setItem("tingshu-settings", JSON.stringify(settings)); } catch (e) {}
+}
+
+var VOICES = [
+  { id: "female",  label: "女声 · 自然" },
+  { id: "male",    label: "男声 · 自然" },
+  { id: "xiaoxiao",label: "晓晓 · 神经女声" },
+  { id: "yunxi",   label: "云希 · 神经男声" },
+  { id: "system",  label: "系统语音" }
+];
+/* 句间隔：合成音频首尾静音已裁掉大半，这里是额外留的自然小停顿 */
+var GAPS = [
+  { v: 0,    label: "紧凑 · 近无缝" },
+  { v: 0.2,  label: "微微间隔 · 0.2 秒" },
+  { v: 0.35, label: "自然停顿 · 0.35 秒" },
+  { v: 0.55, label: "慢读停顿 · 0.55 秒" }
+];
+var TIMERS = [
+  { v: 0, label: "关" }, { v: 15, label: "15 分钟" }, { v: 30, label: "30 分钟" },
+  { v: 60, label: "60 分钟" }, { v: -1, label: "本章读完" }
+];
+
+/* ---------- IndexedDB ---------- */
+var dbPromise = null;
+function db() {
+  if (!dbPromise) {
+    dbPromise = new Promise(function (resolve, reject) {
+      var req = indexedDB.open("tingshu-link", 1);
+      req.onupgradeneeded = function () {
+        req.result.createObjectStore("books", { keyPath: "id" });
+      };
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { reject(req.error); };
+    });
+  }
+  return dbPromise;
+}
+function idb(mode, fn) {
+  return db().then(function (d) {
+    return new Promise(function (resolve, reject) {
+      var tx = d.transaction("books", mode);
+      var store = tx.objectStore("books");
+      var req = fn(store);
+      tx.oncomplete = function () { resolve(req && req.result); };
+      tx.onerror = function () { reject(tx.error); };
+      if (req) req.onerror = function () { reject(req.error); };
+    });
+  });
+}
+function allBooks() { return idb("readonly", function (s) { return s.getAll(); }); }
+function putBook(b) { return idb("readwrite", function (s) { return s.put(b); }); }
+function deleteBook(id) { return idb("readwrite", function (s) { return s.delete(id); }); }
+
+/* ---------- 书籍解析（txt GBK / epub） ---------- */
+var CHAPTER_HEADING = /^[ \t　]*(第[0-9零一二三四五六七八九十百千万两]+[章节回卷部篇集][^\n]{0,50}|序章[^\n]{0,30}|楔子[^\n]{0,30}|引子[^\n]{0,30}|尾声[^\n]{0,30}|番外[^\n]{0,40}|Chapter\s+\d+[^\n]{0,50})[ \t　]*$/i;
+
+function normalizeBody(raw) {
+  return raw.split("\n").map(function (l) { return l.replace(/^[ \t　]+/, "").trimEnd(); })
+    .filter(function (l) { return l.trim().length > 0; }).join("\n").trim();
+}
+function splitTxtChapters(text) {
+  var lines = text.split("\n"), chapters = [], curTitle = null, buf = [];
+  function flush() {
+    var body = normalizeBody(buf.join("\n"));
+    if (curTitle !== null) chapters.push({ title: curTitle, text: body });
+    else if (body.length > 200) chapters.push({ title: "开头", text: body });
+    buf = [];
+  }
+  lines.forEach(function (line) {
+    var m = line.match(CHAPTER_HEADING);
+    if (m && line.trim().length <= 60) { flush(); curTitle = m[1].trim(); }
+    else buf.push(line);
+  });
+  flush();
+  var withText = chapters.filter(function (c) { return c.text.length > 0; });
+  if (withText.length >= 2) return withText;
+  var whole = normalizeBody(text);
+  if (!whole) return [];
+  var chunks = [], cur = "";
+  whole.split("\n").forEach(function (p) {
+    if (cur.length + p.length > 6000 && cur.length > 0) {
+      chunks.push({ title: "第" + (chunks.length + 1) + "部分", text: cur }); cur = "";
+    }
+    cur += (cur ? "\n" : "") + p;
+  });
+  if (cur) chunks.push({ title: "第" + (chunks.length + 1) + "部分", text: cur });
+  return chunks;
+}
+function parseTxt(buf, title) {
+  var text;
+  try { text = new TextDecoder("utf-8", { fatal: true }).decode(buf); }
+  catch (e) { text = new TextDecoder("gbk").decode(buf); }
+  text = text.replace(/^﻿/, "").replace(/\r\n?/g, "\n");
+  var chapters = splitTxtChapters(text);
+  if (!chapters.length) throw new Error("这本书里没读到文字内容");
+  return { title: title, author: null, format: "txt", chapters: chapters, cover: null };
+}
+
+function safeDecode(s) { try { return decodeURIComponent(s); } catch (e) { return s; } }
+function resolvePath(dir, href) {
+  var clean = href.split("#")[0];
+  if (clean.charAt(0) === "/") return clean.slice(1);
+  var out = [];
+  (dir + clean).split("/").forEach(function (p) {
+    if (p === "..") out.pop();
+    else if (p !== "." && p !== "") out.push(p);
+  });
+  return out.join("/");
+}
+function unzipEntries(buf) {
+  var view = new DataView(buf), bytes = new Uint8Array(buf), eocd = -1;
+  for (var i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 22 - 65536); i--) {
+    if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) return Promise.reject(new Error("这个 epub 文件读不出来（不是有效的压缩包）"));
+  var total = view.getUint16(eocd + 10, true), cd = view.getUint32(eocd + 16, true);
+  var text = new Map(), infos = new Map(), decoder = new TextDecoder("utf-8"), jobs = [];
+  for (var n = 0; n < total; n++) {
+    if (view.getUint32(cd, true) !== 0x02014b50) break;
+    var method = view.getUint16(cd + 10, true);
+    var compSize = view.getUint32(cd + 20, true);
+    var nameLen = view.getUint16(cd + 28, true);
+    var extraLen = view.getUint16(cd + 30, true);
+    var commentLen = view.getUint16(cd + 32, true);
+    var localOffset = view.getUint32(cd + 42, true);
+    var name = decoder.decode(bytes.subarray(cd + 46, cd + 46 + nameLen));
+    cd += 46 + nameLen + extraLen + commentLen;
+    if (view.getUint32(localOffset, true) !== 0x04034b50) continue;
+    var localNameLen = view.getUint16(localOffset + 26, true);
+    var localExtraLen = view.getUint16(localOffset + 28, true);
+    var dataStart = localOffset + 30 + localNameLen + localExtraLen;
+    infos.set(name, { method: method, dataStart: dataStart, compSize: compSize });
+    if (!/\.(xml|opf|ncx|x?html?|txt)$/i.test(name) || compSize > 60000000) continue;
+    var data = bytes.subarray(dataStart, dataStart + compSize);
+    (function (name, method, data) {
+      if (method === 0) { text.set(name, decoder.decode(data)); }
+      else if (method === 8) {
+        jobs.push(new Response(new Blob([data.slice()]).stream()
+          .pipeThrough(new DecompressionStream("deflate-raw"))).text()
+          .then(function (t) { text.set(name, t); }).catch(function () {}));
+      }
+    })(name, method, data);
+  }
+  function readBinary(path) {
+    var info = infos.get(path) || infos.get(safeDecode(path)) ||
+      infos.get(path.replace(/^\//, ""));
+    if (!info || info.compSize > 20000000) return Promise.resolve(null);
+    var data = bytes.subarray(info.dataStart, info.dataStart + info.compSize);
+    if (info.method === 0) return Promise.resolve(new Blob([data.slice()]));
+    if (info.method === 8) {
+      return new Response(new Blob([data.slice()]).stream()
+        .pipeThrough(new DecompressionStream("deflate-raw"))).blob()
+        .catch(function () { return null; });
+    }
+    return Promise.resolve(null);
+  }
+  return Promise.all(jobs).then(function () {
+    return { text: text, names: Array.from(infos.keys()), readBinary: readBinary };
+  });
+}
+function coverDataUrl(blob) {
+  /* 封面缩到 420px 宽再存，避免原图把本地存储撑爆 */
+  function fallback() {
+    if (blob.size > 400000) return Promise.resolve(null);
+    return new Promise(function (resolve) {
+      var r = new FileReader();
+      r.onload = function () { resolve(r.result); };
+      r.onerror = function () { resolve(null); };
+      r.readAsDataURL(blob);
+    });
+  }
+  if (!window.createImageBitmap) return fallback();
+  return createImageBitmap(blob).then(function (bmp) {
+    var scale = Math.min(1, 420 / bmp.width);
+    var canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(bmp.width * scale));
+    canvas.height = Math.max(1, Math.round(bmp.height * scale));
+    canvas.getContext("2d").drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL("image/jpeg", 0.85);
+  }).catch(fallback);
+}
+function readZipText(entries, path) {
+  if (entries.has(path)) return entries.get(path);
+  if (entries.has(safeDecode(path))) return entries.get(safeDecode(path));
+  if (entries.has(path.replace(/^\//, ""))) return entries.get(path.replace(/^\//, ""));
+  return null;
+}
+function htmlToText(html) {
+  var doc = new DOMParser().parseFromString(html, "text/html");
+  doc.querySelectorAll("script, style, nav").forEach(function (el) { el.remove(); });
+  var h = doc.querySelector("h1, h2, h3");
+  var heading = h ? h.textContent.trim().replace(/\s+/g, " ") : "";
+  var blocks = [];
+  var els = doc.querySelectorAll("p, h1, h2, h3, h4, li, blockquote");
+  if (els.length) {
+    els.forEach(function (el) {
+      var t = el.textContent.replace(/[ \t　]+/g, " ").trim();
+      if (t) blocks.push(t);
+    });
+  } else if (doc.body) {
+    var t2 = doc.body.textContent.replace(/\s+/g, " ").trim();
+    if (t2) blocks.push(t2);
+  }
+  if (heading && blocks[0] === heading) blocks.shift();
+  return { heading: heading, body: blocks.join("\n") };
+}
+function parseEpub(buf, fallbackTitle) {
+  return unzipEntries(buf).then(function (zip) {
+    var entries = zip.text;
+    var container = readZipText(entries, "META-INF/container.xml");
+    if (!container) throw new Error("这个 epub 文件读不出来（缺 container.xml）");
+    var m = container.match(/full-path="([^"]+)"/);
+    if (!m) throw new Error("这个 epub 文件读不出来（找不到内容清单）");
+    var opfPath = m[1];
+    var opfText = readZipText(entries, opfPath);
+    if (!opfText) throw new Error("这个 epub 文件读不出来（内容清单缺失）");
+    var opf = new DOMParser().parseFromString(opfText, "text/xml");
+    var opfDir = opfPath.indexOf("/") >= 0 ? opfPath.slice(0, opfPath.lastIndexOf("/") + 1) : "";
+    function textOf(name) {
+      var els = opf.getElementsByTagNameNS("*", name);
+      return els[0] ? els[0].textContent.trim() : "";
+    }
+    var manifest = new Map();
+    opf.querySelectorAll("manifest > item").forEach(function (item) {
+      var id = item.getAttribute("id"), href = item.getAttribute("href");
+      if (id && href) manifest.set(id, { href: href, mediaType: item.getAttribute("media-type") || "", properties: item.getAttribute("properties") || "" });
+    });
+    var tocTitles = new Map();
+    manifest.forEach(function (item) {
+      if (item.mediaType.indexOf("dtbncx") >= 0 || /\.ncx$/i.test(item.href)) {
+        var ncxText = readZipText(entries, resolvePath(opfDir, item.href));
+        if (ncxText) {
+          var ncx = new DOMParser().parseFromString(ncxText, "text/xml");
+          ncx.querySelectorAll("navPoint").forEach(function (point) {
+            var labelEl = point.querySelector("navLabel > text");
+            var srcEl = point.querySelector("content");
+            var label = labelEl ? labelEl.textContent.trim() : "";
+            var src = srcEl ? (srcEl.getAttribute("src") || "").split("#")[0] : "";
+            if (label && src) tocTitles.set(resolvePath(opfDir, src), label);
+          });
+        }
+      }
+    });
+    var chapters = [];
+    opf.querySelectorAll("spine > itemref").forEach(function (ref) {
+      var item = manifest.get(ref.getAttribute("idref"));
+      if (!item) return;
+      if (!/html|xml/.test(item.mediaType) && !/\.x?html?$/i.test(item.href)) return;
+      var path = resolvePath(opfDir, item.href);
+      var html = readZipText(entries, path);
+      if (!html) return;
+      var r = htmlToText(html);
+      if (r.body.length < 20) return;
+      chapters.push({ title: tocTitles.get(path) || r.heading || ("第" + (chapters.length + 1) + "章"), text: r.body });
+    });
+    if (!chapters.length) throw new Error("这个 epub 里没读到正文");
+    var result = { title: textOf("title") || fallbackTitle, author: textOf("creator") || null,
+      format: "epub", chapters: chapters, cover: null };
+    /* 封面图：meta cover / properties=cover-image / guide / 文件名 cover.* */
+    var coverPath = null;
+    var metaCover = opf.querySelector('metadata > meta[name="cover"]');
+    if (metaCover) {
+      var coverItem = manifest.get(metaCover.getAttribute("content"));
+      if (coverItem) coverPath = resolvePath(opfDir, coverItem.href);
+    }
+    if (!coverPath) {
+      manifest.forEach(function (item) {
+        if (!coverPath && item.properties.indexOf("cover-image") >= 0) {
+          coverPath = resolvePath(opfDir, item.href);
+        }
+      });
+    }
+    if (!coverPath) {
+      var guide = opf.querySelector('guide > reference[type="cover"]');
+      if (guide && guide.getAttribute("href")) {
+        var guideHref = guide.getAttribute("href");
+        if (/\.(jpe?g|png|gif|webp)$/i.test(guideHref)) {
+          coverPath = resolvePath(opfDir, guideHref);
+        } else {
+          var guideHtml = readZipText(entries, resolvePath(opfDir, guideHref));
+          var imgMatch = guideHtml && guideHtml.match(/<img[^>]+src="([^"]+)"/i);
+          if (imgMatch) {
+            var guideDir = guideHref.indexOf("/") >= 0
+              ? guideHref.slice(0, guideHref.lastIndexOf("/") + 1) : "";
+            coverPath = resolvePath(opfDir + guideDir, imgMatch[1]);
+          }
+        }
+      }
+    }
+    if (!coverPath) {
+      coverPath = zip.names.filter(function (n) {
+        return /(^|\/)cover\.(jpe?g|png)$/i.test(n);
+      })[0] || null;
+    }
+    if (!coverPath) return result;
+    return zip.readBinary(coverPath)
+      .then(function (blob) { return blob ? coverDataUrl(blob) : null; })
+      .then(function (url) { result.cover = url; return result; })
+      .catch(function () { return result; });
+  });
+}
+function parseBookFile(file) {
+  var name = file.name.replace(/\.[^.]+$/, "").trim() || "未命名书籍";
+  var lower = file.name.toLowerCase();
+  return file.arrayBuffer().then(function (buf) {
+    if (lower.endsWith(".epub")) return parseEpub(buf, name);
+    if (lower.endsWith(".txt")) return parseTxt(buf, name);
+    throw new Error("只支持 txt 和 epub 两种格式");
+  });
+}
+
+/* ---------- 分句 ---------- */
+var SENTENCE_RE = /[^。！？!?…；;\n]+(?:[。！？!?…；;]+[”’」』）)]*)?/g;
+function splitSentences(chapterText) {
+  var paragraphs = [], flat = [], offset = 0;
+  chapterText.split("\n").forEach(function (paraText, paraIdx) {
+    var sentences = [], m;
+    SENTENCE_RE.lastIndex = 0;
+    while ((m = SENTENCE_RE.exec(paraText)) !== null) {
+      var raw = m[0], trimmed = raw.trim();
+      if (!trimmed) continue;
+      var s = { text: trimmed, offset: offset + m.index + raw.indexOf(trimmed.charAt(0)), para: paraIdx, idx: flat.length };
+      sentences.push(s); flat.push(s);
+    }
+    if (sentences.length) paragraphs.push(sentences);
+    offset += paraText.length + 1;
+  });
+  return { paragraphs: paragraphs, flat: flat };
+}
+function chunkForTts(text) {
+  var clean = text.replace(/\s+/g, " ").trim();
+  if (clean.length <= 150) return clean ? [clean] : [];
+  var parts = clean.split(/(?<=[，、：:])/), chunks = [], cur = "";
+  parts.forEach(function (part) {
+    if (part.length > 150) {
+      if (cur) chunks.push(cur);
+      for (var i = 0; i < part.length; i += 150) chunks.push(part.slice(i, i + 150));
+      cur = "";
+    } else if (cur.length + part.length > 150) { chunks.push(cur); cur = part; }
+    else cur += part;
+  });
+  if (cur) chunks.push(cur);
+  return chunks.filter(function (c) { return c.trim().length > 0; });
+}
+
+/* ============================================================
+   语音直连
+   通道顺序（按音色）：
+     女声   百度 per=0 → 谷歌 → 系统
+     男声   百度 per=1 → 谷歌 → 系统
+     晓晓   Edge 神经语音 → 百度 per=0 → 谷歌 → 系统
+     云希   Edge 神经语音 → 百度 per=1 → 谷歌 → 系统
+     系统   speechSynthesis
+   百度/谷歌走 <audio src> 直连（跨站播放不需要 CORS），
+   Edge 走 WebSocket 合成成 blob 再播放。某通道失败后本次
+   打开期间不再重试它，避免每句都等超时。
+   ============================================================ */
+var player = $("player"), prefetchEl = $("prefetch");
+var channelDown = {};       // 本次会话已确认不通的通道
+var lastSource = "";        // 最近一次实际发声的通道名
+var edgeCache = new Map();  // text+voice -> blob URL
+
+function baiduUrl(text, per) {
+  return "https://fanyi.baidu.com/gettts?lan=zh&text=" + encodeURIComponent(text) +
+    "&spd=5&source=web&per=" + per;
+}
+function googleUrl(text) {
+  return "https://translate.google.com/translate_tts?ie=UTF-8&q=" +
+    encodeURIComponent(text) + "&tl=zh-CN&client=tw-ob";
+}
+function channelsFor(voice) {
+  if (voice === "female")   return [{ id: "baidu0", name: "百度女声直连" }, { id: "google", name: "谷歌女声直连" }, { id: "system", name: "系统语音" }];
+  if (voice === "male")     return [{ id: "baidu1", name: "百度男声直连" }, { id: "google", name: "谷歌女声直连" }, { id: "system", name: "系统语音" }];
+  if (voice === "xiaoxiao") return [{ id: "edge-xiaoxiao", name: "Edge 晓晓神经语音直连" }, { id: "baidu0", name: "百度女声直连" }, { id: "google", name: "谷歌女声直连" }, { id: "system", name: "系统语音" }];
+  if (voice === "yunxi")    return [{ id: "edge-yunxi", name: "Edge 云希神经语音直连" }, { id: "baidu1", name: "百度男声直连" }, { id: "google", name: "谷歌女声直连" }, { id: "system", name: "系统语音" }];
+  return [{ id: "system", name: "系统语音" }];
+}
+function channelUrl(id, text) {
+  if (id === "baidu0") return baiduUrl(text, 0);
+  if (id === "baidu1") return baiduUrl(text, 1);
+  if (id === "google") return googleUrl(text);
+  return null;
+}
+
+/* Edge 神经语音 WebSocket 合成 */
+function edgeSynth(text, voiceName) {
+  var cacheKey = voiceName + "|" + text;
+  if (edgeCache.has(cacheKey)) return Promise.resolve(edgeCache.get(cacheKey));
+  var TRUSTED = "6A5AA1D4EAFF4E9FB37E23D68491D6F4";
+  function gec() {
+    var ticks = Math.floor(Date.now() / 1000) + 11644473600;
+    ticks = ticks - (ticks % 300);
+    var s = String(ticks) + "0000000" + TRUSTED;
+    return crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)).then(function (h) {
+      return Array.from(new Uint8Array(h)).map(function (b) {
+        return b.toString(16).padStart(2, "0");
+      }).join("").toUpperCase();
+    });
+  }
+  return gec().then(function (token) {
+    return new Promise(function (resolve, reject) {
+      var url = "wss://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1" +
+        "?TrustedClientToken=" + TRUSTED + "&Sec-MS-GEC=" + token + "&Sec-MS-GEC-Version=1-143.0.3650.75";
+      var ws, parts = [], done = false;
+      var timer = setTimeout(function () { fail(new Error("Edge 合成超时")); }, 9000);
+      function fail(e) {
+        if (done) return; done = true; clearTimeout(timer);
+        try { ws && ws.close(); } catch (_) {}
+        reject(e);
+      }
+      try { ws = new WebSocket(url); } catch (e) { fail(e); return; }
+      ws.binaryType = "arraybuffer";
+      ws.onopen = function () {
+        var ts = new Date().toISOString();
+        ws.send("X-Timestamp:" + ts + "\r\nContent-Type:application/json; charset=utf-8\r\nPath:speech.config\r\n\r\n" +
+          JSON.stringify({ context: { synthesis: { audio: { metadataoptions: { sentenceBoundaryEnabled: "false", wordBoundaryEnabled: "false" }, outputFormat: "audio-24khz-48kbitrate-mono-mp3" } } } }));
+        var esc = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        var ssml = "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='zh-CN'>" +
+          "<voice name='" + voiceName + "'><prosody pitch='+0Hz' rate='+0%' volume='+0%'>" + esc + "</prosody></voice></speak>";
+        var rid = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random())
+          .replace(/-/g, "");
+        ws.send("X-RequestId:" + rid + "\r\nContent-Type:application/ssml+xml\r\nX-Timestamp:" + ts + "Z\r\nPath:ssml\r\n\r\n" + ssml);
+      };
+      ws.onmessage = function (e) {
+        if (typeof e.data === "string") {
+          if (e.data.indexOf("Path:turn.end") >= 0) {
+            if (done) return; done = true; clearTimeout(timer);
+            try { ws.close(); } catch (_) {}
+            if (!parts.length) { reject(new Error("Edge 没返回音频")); return; }
+            var blobUrl = URL.createObjectURL(new Blob(parts, { type: "audio/mpeg" }));
+            edgeCache.set(cacheKey, blobUrl);
+            resolve(blobUrl);
+          }
+        } else {
+          var buf = new Uint8Array(e.data);
+          if (buf.length > 2) {
+            var headerLen = (buf[0] << 8) | buf[1];
+            parts.push(buf.slice(2 + headerLen));
+          }
+        }
+      };
+      ws.onerror = function () { fail(new Error("Edge 连接失败")); };
+      ws.onclose = function () { if (!done) fail(new Error("Edge 连接被关闭")); };
+    });
+  });
+}
+
+/* 用指定通道播放一段文本，成功 resolve 通道名，失败 reject */
+var playToken = 0; // 递增作废旧播放
+function playViaChannel(channel, text, token) {
+  if (channel.id === "system") {
+    return new Promise(function (resolve, reject) {
+      if (!("speechSynthesis" in window)) { reject(new Error("此浏览器没有系统语音")); return; }
+      speechSynthesis.cancel();
+      var u = new SpeechSynthesisUtterance(text);
+      u.lang = "zh-CN"; u.rate = settings.rate;
+      var vs = speechSynthesis.getVoices().filter(function (v) { return /^zh/i.test(v.lang); });
+      if (vs.length) u.voice = vs[0];
+      var started = false;
+      u.onstart = function () { started = true; lastSource = channel.name; };
+      u.onend = function () { resolve(channel.name); };
+      u.onerror = function (e) {
+        if (e.error === "canceled" || e.error === "interrupted") resolve(channel.name);
+        else reject(new Error("系统语音出错"));
+      };
+      speechSynthesis.speak(u);
+      setTimeout(function () { if (!started && token === playToken) { /* iOS 有时不触发 onstart，靠 onend */ } }, 1500);
+    });
+  }
+  var srcPromise;
+  if (channel.id === "edge-xiaoxiao") srcPromise = edgeSynth(text, "zh-CN-XiaoxiaoNeural");
+  else if (channel.id === "edge-yunxi") srcPromise = edgeSynth(text, "zh-CN-YunxiNeural");
+  else srcPromise = Promise.resolve(channelUrl(channel.id, text));
+  return srcPromise.then(function (src) {
+    return new Promise(function (resolve, reject) {
+      if (token !== playToken) { resolve(channel.name); return; }
+      var settled = false;
+      function cleanup() {
+        player.removeEventListener("ended", onEnded);
+        player.removeEventListener("error", onError);
+        player.removeEventListener("playing", onPlaying);
+        clearTimeout(stallTimer);
+      }
+      function onEnded() { if (!settled) { settled = true; cleanup(); resolve(channel.name); } }
+      function onError() { if (!settled) { settled = true; cleanup(); reject(new Error(channel.name + "加载失败")); } }
+      function onPlaying() { lastSource = channel.name; clearTimeout(stallTimer); }
+      var stallTimer = setTimeout(function () {
+        if (!settled && player.paused) { settled = true; cleanup(); reject(new Error(channel.name + "长时间没出声")); }
+      }, 12000);
+      player.addEventListener("ended", onEnded);
+      player.addEventListener("error", onError);
+      player.addEventListener("playing", onPlaying);
+      player.src = src;
+      player.playbackRate = settings.rate;
+      var p = player.play();
+      if (p && p.catch) p.catch(function (err) {
+        if (token !== playToken) { if (!settled) { settled = true; cleanup(); resolve(channel.name); } return; }
+        if (!settled) { settled = true; cleanup(); reject(err); }
+      });
+    });
+  });
+}
+
+/* 按音色通道链播放一段文本，自动回退；全部失败才 reject */
+function speakChunk(text, token) {
+  var chain = channelsFor(settings.voice).filter(function (c) { return !channelDown[c.id]; });
+  if (!chain.length) chain = [{ id: "system", name: "系统语音" }];
+  var i = 0;
+  function attempt() {
+    if (token !== playToken) return Promise.resolve(lastSource);
+    if (i >= chain.length) return Promise.reject(new Error("所有语音通道都失败了"));
+    var channel = chain[i++];
+    return playViaChannel(channel, text, token).catch(function (err) {
+      if (token !== playToken) return lastSource;
+      if (channel.id !== "system") {
+        channelDown[channel.id] = true;
+        toast(channel.name + "不通，已自动切换下一条语音");
+        updateVoiceStatus();
+      }
+      if (i >= chain.length) throw err;
+      return attempt();
+    });
+  }
+  return attempt();
+}
+
+/* ============================================================
+   播放器池：当前句播放时，下三句已在另外三个 <audio> 里预载好，
+   句与句之间不用再等合成和下载。合成音频首尾的静音按实测值
+   裁掉大半（百度首约 0.09s / 尾约 0.26s，谷歌首约 0.12s），
+   再留 settings.gap 的自然小停顿，不无缝、不拖沓。
+   ============================================================ */
+var TRIM = {
+  "baidu0": { head: 0.05, tail: 0.20 }, "baidu1": { head: 0.05, tail: 0.20 },
+  "google": { head: 0.07, tail: 0.18 },
+  "edge-xiaoxiao": { head: 0.03, tail: 0.10 }, "edge-yunxi": { head: 0.03, tail: 0.10 },
+  "system": { head: 0, tail: 0 }
+};
+var pool = [player, prefetchEl, $("pool2"), $("pool3")].map(function (el) {
+  return { el: el, key: null, text: null, channelId: null, channelName: "",
+    state: "idle", loadId: 0, started: false, srcSet: false,
+    tailTimer: null, finish: null, playError: null,
+    onReady: null, onError: null, onEnded: null, onPlaying: null, srcPromise: null };
+});
+pool.forEach(function (slot) {
+  slot.el.addEventListener("canplay", function () { if (slot.onReady) slot.onReady(); });
+  slot.el.addEventListener("loadedmetadata", function () { if (slot.onReady) slot.onReady(); });
+  slot.el.addEventListener("error", function () { if (slot.onError) slot.onError(); });
+  slot.el.addEventListener("ended", function () { if (slot.onEnded) slot.onEnded(); });
+  slot.el.addEventListener("playing", function () { if (slot.onPlaying) slot.onPlaying(); });
+  slot.el.addEventListener("timeupdate", function () {
+    if (slot.state !== "playing" || !slot.finish) return;
+    var d = slot.el.duration, trim = TRIM[slot.channelId] || TRIM.system;
+    if (isFinite(d) && d > 0 && slot.el.currentTime >= d - trim.tail - 0.02) slot.finish();
+  });
+});
+var lastPlayedEl = player;
+var singleElementMode = false; // iOS 若拒绝切换播放器，退回单播放器（靠缓存）
+var poolUnlocked = false;
+var lastUpcoming = [];
+
+function unitKey(text) { return settings.voice + "|" + text; }
+function slotForKey(key) {
+  for (var i = 0; i < pool.length; i++) {
+    if (pool[i].key === key && pool[i].state !== "idle" && pool[i].state !== "done") return pool[i];
+  }
+  return null;
+}
+function clearSlot(slot) {
+  slot.loadId++;
+  clearTimeout(slot.tailTimer); slot.tailTimer = null;
+  slot.finish = null; slot.playError = null;
+  slot.onReady = slot.onError = slot.onEnded = slot.onPlaying = null;
+  slot.key = null; slot.text = null; slot.channelId = null;
+  slot.state = "idle"; slot.started = false; slot.srcSet = false; slot.srcPromise = null;
+  try { slot.el.pause(); } catch (e) {}
+  try { slot.el.removeAttribute("src"); slot.el.load(); } catch (e) {}
+}
+function clearPool() { pool.forEach(clearSlot); }
+function prunePool(keepTexts) {
+  var keep = {};
+  keepTexts.forEach(function (t) { keep[unitKey(t)] = true; });
+  pool.forEach(function (slot) {
+    if (slot.state !== "playing" && slot.key && !keep[slot.key]) clearSlot(slot);
+  });
+}
+function pickSlot(stealReady) {
+  var i;
+  for (i = 0; i < pool.length; i++) if (pool[i].state === "idle") return pool[i];
+  for (i = 0; i < pool.length; i++) if (pool[i].state === "done") return pool[i];
+  if (stealReady) {
+    for (i = pool.length - 1; i >= 0; i--) {
+      if (pool[i].state !== "playing") { clearSlot(pool[i]); return pool[i]; }
+    }
+  }
+  return null;
+}
+function trimSeek(slot) {
+  var el = slot.el, trim = TRIM[slot.channelId] || TRIM.system;
+  if (!trim.head || !isFinite(el.duration) || el.duration < 0.6) return;
+  if (slot.state === "playing" && el.currentTime > 0.02) return;
+  if (el.currentTime < trim.head - 0.01) {
+    try { el.currentTime = trim.head; } catch (e) {}
+  }
+}
+function scheduleTail(slot) {
+  clearTimeout(slot.tailTimer); slot.tailTimer = null;
+  if (!slot.finish) return;
+  var el = slot.el, trim = TRIM[slot.channelId] || TRIM.system;
+  if (!isFinite(el.duration) || el.duration <= 0) return;
+  var remain = (el.duration - trim.tail - el.currentTime) / (settings.rate || 1);
+  if (remain < 0) remain = 0;
+  slot.tailTimer = setTimeout(function () { if (slot.finish) slot.finish(); }, remain * 1000);
+}
+function handleSlotError(slot) {
+  if (slot.state === "playing") {
+    if (slot.started) { if (slot.finish) slot.finish(); }
+    else if (slot.playError) slot.playError();
+    return;
+  }
+  if (slot.state === "loading" || slot.state === "ready" || slot.state === "reserved") {
+    if (slot.channelId && slot.channelId !== "system") channelDown[slot.channelId] = true;
+    clearSlot(slot);
+    updateVoiceStatus();
+    ensurePrefetch(lastUpcoming); // 换下一条通道重新预载
+  }
+}
+function loadSlot(slot, text, channel) {
+  var loadId = ++slot.loadId;
+  slot.key = unitKey(text); slot.text = text;
+  slot.channelId = channel.id; slot.channelName = channel.name;
+  slot.state = "loading"; slot.started = false; slot.srcSet = false;
+  slot.onReady = function () {
+    if (slot.loadId !== loadId) return;
+    if (slot.state === "loading") slot.state = "ready";
+    trimSeek(slot);
+    if (slot.state === "playing") scheduleTail(slot);
+  };
+  slot.onError = function () { if (slot.loadId === loadId) handleSlotError(slot); };
+  slot.onEnded = function () {
+    if (slot.loadId === loadId && slot.finish) slot.finish();
+  };
+  slot.onPlaying = function () {
+    if (slot.loadId !== loadId) return;
+    slot.started = true;
+    lastSource = slot.channelName;
+    lastPlayedEl = slot.el;
+    scheduleTail(slot);
+  };
+  function assignSrc(src) {
+    if (slot.loadId !== loadId) return;
+    slot.el.src = src;
+    slot.el.playbackRate = settings.rate;
+    slot.srcSet = true;
+    try { slot.el.load(); } catch (e) {}
+  }
+  if (channel.id === "edge-xiaoxiao" || channel.id === "edge-yunxi") {
+    slot.srcPromise = edgeSynth(text,
+      channel.id === "edge-xiaoxiao" ? "zh-CN-XiaoxiaoNeural" : "zh-CN-YunxiNeural")
+      .then(assignSrc)
+      .catch(function () { if (slot.loadId === loadId) handleSlotError(slot); });
+  } else {
+    slot.srcPromise = Promise.resolve();
+    assignSrc(channelUrl(channel.id, text));
+  }
+}
+/* 预载接下来的几句（错开一点发请求，避免一口气打爆接口） */
+function ensurePrefetch(texts) {
+  lastUpcoming = texts.slice();
+  var chain = channelsFor(settings.voice).filter(function (c) { return !channelDown[c.id]; });
+  if (!chain.length || chain[0].id === "system") return;
+  var channel = chain[0];
+  texts.forEach(function (text, i) {
+    if (!text || slotForKey(unitKey(text))) return;
+    var slot = pickSlot(false);
+    if (!slot) return;
+    if (i === 0) { loadSlot(slot, text, channel); return; }
+    var loadId = ++slot.loadId;
+    slot.key = unitKey(text); slot.text = text;
+    slot.channelId = channel.id; slot.channelName = channel.name;
+    slot.state = "reserved"; slot.srcSet = false;
+    setTimeout(function () {
+      if (slot.loadId === loadId && slot.state === "reserved") loadSlot(slot, text, channel);
+    }, i * 450);
+  });
+}
+/* 在用户点按的手势里把池子里每个播放器都"解锁"一次，
+   之后句间切换播放器才不会被 iOS 拦下 */
+var SILENT_WAV = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+var unlockPromise = null;
+function unlockPool() {
+  if (poolUnlocked) return Promise.resolve();
+  if (unlockPromise) return unlockPromise;
+  var jobs = pool.filter(function (slot) { return slot.state === "idle"; })
+    .map(function (slot) {
+      return new Promise(function (resolve) {
+        var done = false;
+        function fin() {
+          if (done) return; done = true;
+          slot.el.muted = false;
+          if (slot.state === "idle" && slot.el.src === SILENT_WAV) {
+            try { slot.el.pause(); slot.el.removeAttribute("src"); } catch (e) {}
+          }
+          resolve();
+        }
+        try {
+          slot.el.muted = true;
+          slot.el.src = SILENT_WAV;
+          var p = slot.el.play();
+          if (p && p.then) p.then(fin).catch(fin); else fin();
+        } catch (e) { fin(); }
+        setTimeout(fin, 600); // 解锁卡住也不能拖住朗读
+      });
+    });
+  unlockPromise = Promise.all(jobs).then(function () {
+    poolUnlocked = true;
+    unlockPromise = null;
+  });
+  return unlockPromise;
+}
+/* 播放一句（或长句的一段）：优先用已预载好的播放器，播完裁掉尾静音 */
+function playUnit(text, token) {
+  var chain = channelsFor(settings.voice).filter(function (c) { return !channelDown[c.id]; });
+  if (!chain.length) chain = [{ id: "system", name: "系统语音" }];
+  return attemptUnit(text, token, chain, 0);
+}
+function attemptUnit(text, token, chain, ci) {
+  var channel = chain[ci];
+  if (channel.id === "system") {
+    if (pool[0].state !== "idle") clearSlot(pool[0]);
+    return speakChunk(text, token);
+  }
+  var slot = slotForKey(unitKey(text));
+  if (slot && slot.channelId !== channel.id) { clearSlot(slot); slot = null; }
+  if (slot && slot.state === "reserved") loadSlot(slot, text, channel);
+  if (!slot) { slot = pickSlot(true); loadSlot(slot, text, channel); }
+  if (singleElementMode && slot.el !== lastPlayedEl) {
+    clearSlot(slot);
+    slot = pool.filter(function (s) { return s.el === lastPlayedEl; })[0] || pool[0];
+    clearSlot(slot);
+    loadSlot(slot, text, channel);
+  }
+  slot.state = "playing";
+  function doPlay() {
+    return new Promise(function (resolve, reject) {
+      var settled = false;
+      var stall = setTimeout(function () {
+        if (!slot.started) fail(new Error(channel.name + "长时间没出声"));
+      }, 15000);
+      /* 看门狗：播放中被系统/竞态暂停了就立刻续上，别静等整句 */
+      var watchdog = setInterval(function () {
+        if (settled || token !== playToken) { clearInterval(watchdog); return; }
+        if (slot.started && slot.el.paused && !slot.el.ended) {
+          var p2 = slot.el.play();
+          if (p2 && p2.catch) p2.catch(function () {});
+        }
+      }, 500);
+      function cleanup() {
+        clearTimeout(stall);
+        clearInterval(watchdog);
+        clearTimeout(slot.tailTimer); slot.tailTimer = null;
+        slot.finish = null; slot.playError = null;
+      }
+      function done() {
+        if (settled) return; settled = true; cleanup();
+        try { slot.el.pause(); } catch (e) {} // 切掉尾部静音
+        slot.state = "done"; slot.key = null; slot.text = null;
+        resolve(channel.name);
+      }
+      function fail(err) {
+        if (settled) return; settled = true; cleanup();
+        reject(err);
+      }
+      slot.finish = done;
+      slot.playError = function () { fail(new Error(channel.name + "加载失败")); };
+      slot.el.playbackRate = settings.rate;
+      trimSeek(slot);
+      scheduleTail(slot);
+      var p;
+      try { p = slot.el.play(); } catch (e) { fail(e); return; }
+      if (p && p.catch) p.catch(function (err) {
+        if (token !== playToken) { done(); return; }
+        fail(err);
+      });
+    });
+  }
+  var playPromise = slot.srcSet ? doPlay() : slot.srcPromise.then(doPlay);
+  return playPromise.catch(function (err) {
+    if (token !== playToken) return lastSource;
+    if (err && err.name === "AbortError") return lastSource;
+    if (err && err.name === "NotAllowedError" && !singleElementMode) {
+      singleElementMode = true; // 这台设备不让切换播放器，退回单播放器继续
+      if (slot.state === "playing") clearSlot(slot);
+      return attemptUnit(text, token, chain, ci);
+    }
+    channelDown[channel.id] = true;
+    clearSlot(slot);
+    toast(channel.name + "不通，已自动切换下一条语音");
+    updateVoiceStatus();
+    if (ci + 1 < chain.length) return attemptUnit(text, token, chain, ci + 1);
+    throw err;
+  });
+}
+
+/* ---------- 状态 ---------- */
+var books = [];
+var cur = null;          // 当前书（朗读/进度位置）
+var curChapter = 0, curSentence = 0;
+var viewChapter = 0;     // 阅读页正显示的章（翻页浏览可与朗读位置分开）
+var viewData = null;     // 显示章的分句 {paragraphs, flat}
+var playData = null;     // 朗读章的分句
+var chapterCharBase = []; // 每章起始字符数
+var splitCache = new WeakMap();
+function splitCached(chapter) {
+  var d = splitCache.get(chapter);
+  if (!d) { d = splitSentences(chapter.text); splitCache.set(chapter, d); }
+  return d;
+}
+function chapterSentences(idx) {
+  return cur && cur.chapters[idx] ? splitCached(cur.chapters[idx])
+    : { paragraphs: [], flat: [] };
+}
+var pageIndex = 0, pageCount = 1, pageW = 0;
+var followReading = true; // 阅读页是否跟随朗读句翻页
+var inReader = false;
+var miniDismissed = false;
+var playing = false;
+var timerDeadline = 0, timerChapterEnd = false, timerTick = null;
+var saveTimer = null;
+
+function toast(msg) {
+  var t = $("toast");
+  t.textContent = msg;
+  t.classList.remove("hidden");
+  clearTimeout(t._h);
+  t._h = setTimeout(function () { t.classList.add("hidden"); }, 3200);
+}
+function percentOf(book) {
+  if (!book.totalChars) return 0;
+  var p = book.progress || { chapter: 0, sentence: 0 };
+  var base = 0;
+  for (var i = 0; i < Math.min(p.chapter, book.chapters.length); i++) base += book.chapters[i].text.length;
+  var ch = book.chapters[p.chapter];
+  var off = 0;
+  if (ch) {
+    var flat = splitCached(ch).flat;
+    if (flat[p.sentence]) off = flat[p.sentence].offset;
+  }
+  return Math.min(100, Math.round((base + off) / book.totalChars * 100));
+}
+
+/* ---------- 书架（封面网格） ---------- */
+var COVER_PALETTES = [
+  ["#44546a", "#e9e2d0"], ["#6b5136", "#f3ecd9"], ["#37503f", "#e6ead9"],
+  ["#713f3f", "#f0e2d8"], ["#2f4858", "#dce8ec"], ["#5b4a68", "#e8e0ee"],
+  ["#7a5c2e", "#f3ead2"], ["#3c4a3a", "#e9ecdc"], ["#54423a", "#efe4da"],
+  ["#31456b", "#dde5f2"]
+];
+function coverPalette(title) {
+  var h = 0;
+  for (var i = 0; i < title.length; i++) h = (h * 31 + title.charCodeAt(i)) >>> 0;
+  return COVER_PALETTES[h % COVER_PALETTES.length];
+}
+function makeCoverEl(book) {
+  var cover = document.createElement("div");
+  cover.className = "cover";
+  if (book.cover) {
+    var img = document.createElement("img");
+    img.src = book.cover;
+    img.alt = "《" + book.title + "》封面";
+    cover.appendChild(img);
+  } else {
+    var pal = coverPalette(book.title);
+    cover.style.background = "linear-gradient(165deg," + pal[0] + "," + pal[0] + "dd 55%,#00000033)";
+    var gen = document.createElement("div");
+    gen.className = "cover-gen";
+    gen.style.color = pal[1];
+    var line = document.createElement("div");
+    line.className = "gen-line"; line.style.background = pal[1];
+    var t = document.createElement("div");
+    t.className = "gen-title"; t.textContent = book.title;
+    gen.appendChild(line); gen.appendChild(t);
+    if (book.author) {
+      var a = document.createElement("div");
+      a.className = "gen-author"; a.textContent = book.author;
+      gen.appendChild(a);
+    }
+    cover.appendChild(gen);
+  }
+  var badge = document.createElement("span");
+  badge.className = "cover-badge";
+  badge.textContent = "本地书";
+  cover.appendChild(badge);
+  return cover;
+}
+function fillThumb(el, book) {
+  el.innerHTML = "";
+  if (book.cover) {
+    var img = document.createElement("img");
+    img.src = book.cover;
+    img.alt = "";
+    el.appendChild(img);
+  } else {
+    var pal = coverPalette(book.title);
+    el.style.background = pal[0];
+    var c = document.createElement("span");
+    c.className = "cell-char";
+    c.style.color = pal[1];
+    c.textContent = book.title.charAt(0) || "书";
+    el.appendChild(c);
+  }
+}
+function readLabel(pct) {
+  if (pct <= 0) return "未读";
+  if (pct >= 100) return "已读完";
+  return "已读" + pct + "%";
+}
+function sortedBooks() {
+  return books.slice().sort(function (a, b) {
+    return (b.lastReadAt || b.createdAt) - (a.lastReadAt || a.createdAt);
+  });
+}
+function renderShelf() {
+  var list = $("bookList");
+  list.innerHTML = "";
+  var sorted = sortedBooks();
+  $("emptyState").classList.toggle("hidden", books.length > 0);
+  /* 顶部概览卡 */
+  var ov = $("overviewCard");
+  ov.classList.toggle("hidden", books.length === 0);
+  if (books.length) {
+    var collage = $("ovCollage");
+    collage.innerHTML = "";
+    for (var i = 0; i < 4; i++) {
+      var cell = document.createElement("span");
+      cell.className = "ov-cell";
+      if (sorted[i]) fillThumb(cell, sorted[i]);
+      collage.appendChild(cell);
+    }
+    $("ovCount").textContent = "共 " + books.length + " 本";
+    var recent = (playing && cur) ? cur : sorted[0];
+    $("ovSub").textContent = (playing && cur)
+      ? "正在朗读《" + recent.title + "》"
+      : "最近在读《" + recent.title + "》· " + readLabel(percentOf(recent));
+  }
+  sorted.forEach(function (book) {
+    var card = document.createElement("div");
+    card.className = "book-card";
+    card.setAttribute("role", "button");
+    card.tabIndex = 0;
+    card.setAttribute("aria-label", "打开《" + book.title + "》");
+    card.appendChild(makeCoverEl(book));
+    var name = document.createElement("div");
+    name.className = "book-name";
+    name.textContent = book.title;
+    card.appendChild(name);
+    var row = document.createElement("div");
+    row.className = "book-meta-row";
+    var pct = document.createElement("span");
+    pct.className = "book-pct";
+    pct.dataset.pctFor = book.id;
+    pct.textContent = readLabel(percentOf(book));
+    var more = document.createElement("button");
+    more.className = "more-btn";
+    more.type = "button";
+    more.textContent = "⋮";
+    more.setAttribute("aria-label", "《" + book.title + "》的更多操作");
+    row.appendChild(pct); row.appendChild(more);
+    card.appendChild(row);
+    var delRow = document.createElement("div");
+    delRow.className = "del-row hidden";
+    var del = document.createElement("button");
+    del.className = "del-btn";
+    del.type = "button";
+    del.textContent = "删除这本书";
+    del.addEventListener("click", function (ev) {
+      ev.stopPropagation();
+      if (del.dataset.armed) {
+        if (cur && cur.id === book.id) {
+          stopPlayback(); clearPool(); cur = null; miniDismissed = true; updateMini();
+        }
+        deleteBook(book.id).then(function () {
+          books = books.filter(function (b) { return b.id !== book.id; });
+          renderShelf(); toast("已删除《" + book.title + "》");
+        });
+      } else {
+        del.dataset.armed = "1"; del.textContent = "确认删除？"; del.classList.add("confirm");
+        setTimeout(function () {
+          delete del.dataset.armed; del.textContent = "删除这本书"; del.classList.remove("confirm");
+        }, 3000);
+      }
+    });
+    delRow.appendChild(del);
+    card.appendChild(delRow);
+    more.addEventListener("click", function (ev) {
+      ev.stopPropagation();
+      delRow.classList.toggle("hidden");
+    });
+    card.addEventListener("click", function () { openBook(book); });
+    list.appendChild(card);
+  });
+  /* 添加书籍格 */
+  var addCard = document.createElement("div");
+  addCard.className = "book-card";
+  var addCover = document.createElement("button");
+  addCover.className = "add-cover";
+  addCover.type = "button";
+  addCover.innerHTML = "<span class='plus'>＋</span><span>添加书籍</span>";
+  addCover.addEventListener("click", function () { $("fileInput").click(); });
+  addCard.appendChild(addCover);
+  list.appendChild(addCard);
+}
+function updateShelfProgress() {
+  if (!cur || inReader) return;
+  var el = document.querySelector('[data-pct-for="' + cur.id + '"]');
+  if (el) el.textContent = readLabel(percentOf(cur));
+}
+
+/* ---------- 迷你播放条 ---------- */
+var miniBookId = null;
+function updateMini() {
+  var mini = $("miniPlayer");
+  var show = !!cur && !inReader && !miniDismissed;
+  mini.classList.toggle("hidden", !show);
+  if (!show) return;
+  if (miniBookId !== cur.id) {
+    miniBookId = cur.id;
+    fillThumb($("miniThumb"), cur);
+  }
+  $("miniTitle").textContent = cur.title;
+  $("miniSub").textContent = (playing ? "正在朗读 · " : "已暂停 · ") +
+    (cur.chapters[curChapter] ? cur.chapters[curChapter].title : "");
+  $("miniPlay").textContent = playing ? "❚❚" : "▶";
+  $("miniPlay").setAttribute("aria-label", playing ? "暂停朗读" : "继续朗读");
+}
+
+/* ---------- 阅读页（分页） ---------- */
+function applyThemeColor() {
+  var night = settings.night;
+  var color = inReader ? (night ? "#17181c" : "#f3ecd9")
+                       : (night ? "#141518" : "#f6f6f4");
+  document.querySelector('meta[name="theme-color"]').setAttribute("content", color);
+}
+function showReader() {
+  inReader = true;
+  document.body.classList.add("reading");
+  $("shelfView").classList.add("hidden");
+  $("readerView").classList.remove("hidden");
+  $("dock").classList.remove("hidden");
+  $("listenBtn").classList.remove("hidden");
+  if (cur) $("readerBookTitle").textContent = cur.title;
+  applyThemeColor();
+  updateMini();
+}
+function backToShelf() {
+  /* 回书架不打断朗读，底部迷你播放条接管控制 */
+  inReader = false;
+  document.body.classList.remove("reading");
+  $("readerView").classList.add("hidden");
+  $("dock").classList.add("hidden");
+  $("listenBtn").classList.add("hidden");
+  $("shelfView").classList.remove("hidden");
+  saveProgress(true);
+  renderShelf();
+  applyThemeColor();
+  updateMini();
+  window.scrollTo(0, 0);
+}
+function openBook(book) {
+  if (cur && cur.id === book.id) {
+    miniDismissed = false;
+    showReader();
+    viewChapter = curChapter;
+    followReading = true;
+    renderChapter();
+    goToSentencePage(curSentence, false);
+    highlight();
+    return;
+  }
+  if (playing) stopPlayback();
+  clearPool();
+  cur = book;
+  chapterCharBase = [];
+  var acc = 0;
+  book.chapters.forEach(function (c) { chapterCharBase.push(acc); acc += c.text.length; });
+  var p = book.progress || { chapter: 0, sentence: 0 };
+  curChapter = Math.min(p.chapter || 0, book.chapters.length - 1);
+  curSentence = p.sentence || 0;
+  viewChapter = curChapter;
+  playData = chapterSentences(curChapter);
+  if (curSentence >= playData.flat.length) curSentence = Math.max(0, playData.flat.length - 1);
+  followReading = true;
+  miniDismissed = false;
+  book.lastReadAt = Date.now();
+  putBook(book).catch(function () {});
+  showReader();
+  renderChapter();
+  goToSentencePage(curSentence, false);
+  highlight();
+  updateMediaSession();
+}
+function renderChapter() {
+  var ch = cur.chapters[viewChapter];
+  viewData = chapterSentences(viewChapter);
+  $("chapterTitle").textContent = ch.title;
+  var flow = $("pageFlow");
+  flow.querySelectorAll(".para").forEach(function (p) { p.remove(); });
+  viewData.paragraphs.forEach(function (sentences) {
+    var p = document.createElement("p");
+    p.className = "para";
+    p.style.fontSize = settings.font + "px";
+    sentences.forEach(function (s) {
+      var span = document.createElement("span");
+      span.className = "sent";
+      span.textContent = s.text;
+      span.dataset.idx = s.idx;
+      span.addEventListener("click", function (ev) {
+        /* 左右两侧是翻页区，中间点句才跳到那句朗读 */
+        var rect = $("pageViewport").getBoundingClientRect();
+        var ratio = (ev.clientX - rect.left) / rect.width;
+        if (ratio < 0.28 || ratio > 0.72) return; // 交给翻页处理
+        ev.stopPropagation();
+        curChapter = viewChapter;
+        curSentence = s.idx;
+        playData = viewData;
+        followReading = true;
+        highlight();
+        saveProgress(true);
+        startPlayback();
+      });
+      p.appendChild(span);
+    });
+    flow.appendChild(p);
+  });
+  layoutPages();
+  updateReaderPct();
+  highlight();
+}
+function layoutPages() {
+  var vp = $("pageViewport"), flow = $("pageFlow");
+  pageW = vp.clientWidth;
+  if (!pageW) { pageCount = 1; pageIndex = 0; return; }
+  flow.style.width = pageW + "px";
+  flow.style.columnWidth = pageW + "px";
+  var byScroll = Math.round(flow.scrollWidth / pageW);
+  var spans = flow.querySelectorAll(".sent");
+  var byLast = 1;
+  if (spans.length) {
+    byLast = Math.floor((spans[spans.length - 1].offsetLeft + 2) / pageW) + 1;
+  }
+  pageCount = Math.max(1, byScroll, byLast);
+  pageIndex = Math.min(Math.max(0, pageIndex), pageCount - 1);
+  applyPage(false);
+}
+function applyPage(animate) {
+  var flow = $("pageFlow");
+  flow.classList.toggle("no-anim", !animate);
+  flow.style.transform = "translateX(" + (-pageIndex * pageW) + "px)";
+  updatePageNav();
+  updateFollowPill();
+}
+function pageOfSentenceIdx(idx) {
+  if (!pageW) return 0;
+  var el = document.querySelector('.sent[data-idx="' + idx + '"]');
+  if (!el) return 0;
+  var p = Math.floor((el.offsetLeft + 2) / pageW);
+  return Math.min(Math.max(0, p), pageCount - 1);
+}
+function firstSentenceOnPage(page) {
+  var spans = document.querySelectorAll(".sent");
+  for (var i = 0; i < spans.length; i++) {
+    var idx = Number(spans[i].dataset.idx);
+    if (pageOfSentenceIdx(idx) >= page) return idx;
+  }
+  return spans.length ? Number(spans[spans.length - 1].dataset.idx) : 0;
+}
+function goToSentencePage(idx, animate) {
+  if (!inReader) return;
+  pageIndex = pageOfSentenceIdx(idx);
+  applyPage(animate);
+}
+function flipPage(delta) {
+  if (!cur || !inReader) return;
+  var target = pageIndex + delta;
+  if (target >= 0 && target < pageCount) {
+    pageIndex = target;
+    applyPage(true);
+    afterManualFlip();
+    return;
+  }
+  if (delta > 0 && viewChapter < cur.chapters.length - 1) {
+    viewChapter++;
+    renderChapter();
+    pageIndex = 0;
+    applyPage(false);
+    afterManualFlip();
+    return;
+  }
+  if (delta < 0 && viewChapter > 0) {
+    viewChapter--;
+    renderChapter();
+    pageIndex = pageCount - 1;
+    applyPage(false);
+    afterManualFlip();
+    return;
+  }
+  toast(delta > 0 ? "已经是最后一页了" : "已经是第一页了");
+}
+function afterManualFlip() {
+  if (playing) {
+    /* 朗读中翻页只浏览，不打断、不改进度；翻离朗读处就暂停跟随 */
+    followReading = viewChapter === curChapter &&
+      pageIndex === pageOfSentenceIdx(curSentence);
+  } else {
+    /* 没朗读时翻到哪页，进度就记到哪页第一句，点「听」从这里接着读 */
+    curChapter = viewChapter;
+    playData = viewData;
+    curSentence = firstSentenceOnPage(pageIndex);
+    followReading = true;
+    highlight();
+    saveProgress(true);
+    updateMediaSession();
+  }
+  updatePageNav();
+  updateFollowPill();
+}
+function updatePageNav() {
+  if (!cur) return;
+  $("chapPos").textContent = "第 " + (pageIndex + 1) + " / " + pageCount + " 页 · " +
+    (viewChapter + 1) + " / " + cur.chapters.length + " 章";
+  $("prevPageBtn").disabled = viewChapter === 0 && pageIndex === 0;
+  $("nextPageBtn").disabled =
+    viewChapter >= cur.chapters.length - 1 && pageIndex >= pageCount - 1;
+  $("prevChapBtn").disabled = curChapter === 0;
+  $("nextChapBtn").disabled = curChapter >= cur.chapters.length - 1;
+}
+function updateFollowPill() {
+  var show = inReader && playing && cur &&
+    (viewChapter !== curChapter || pageIndex !== pageOfSentenceIdx(curSentence));
+  $("followBtn").classList.toggle("hidden", !show);
+}
+function highlight() {
+  var prev = document.querySelector(".sent.cur");
+  if (prev) prev.classList.remove("cur");
+  if (cur && viewChapter === curChapter) {
+    var el = document.querySelector('.sent[data-idx="' + curSentence + '"]');
+    if (el) el.classList.add("cur");
+    if (inReader && followReading) {
+      var p = pageOfSentenceIdx(curSentence);
+      if (p !== pageIndex) { pageIndex = p; applyPage(true); }
+    }
+  }
+  updateReaderPct();
+  updateFollowPill();
+  updateShelfProgress();
+}
+function updateReaderPct() {
+  if (!cur || !playData) return;
+  var s = playData.flat[curSentence];
+  var done = chapterCharBase[curChapter] + (s ? s.offset : 0);
+  var pct = cur.totalChars ? Math.min(100, Math.round(done / cur.totalChars * 100)) : 0;
+  $("readerPct").textContent = "已读 " + pct + "%";
+}
+function saveProgress(immediate) {
+  if (!cur) return;
+  cur.progress = { chapter: curChapter, sentence: curSentence };
+  cur.lastReadAt = Date.now();
+  if (immediate) { putBook(cur).catch(function () {}); return; }
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(function () { if (cur) putBook(cur).catch(function () {}); }, 600);
+}
+function gotoChapter(idx, sentenceIdx, autoplay) {
+  if (!cur || idx < 0 || idx >= cur.chapters.length) return;
+  curChapter = idx;
+  viewChapter = idx;
+  curSentence = sentenceIdx || 0;
+  playData = chapterSentences(idx);
+  followReading = true;
+  if (inReader) {
+    renderChapter();
+    goToSentencePage(curSentence, false);
+    highlight();
+  }
+  saveProgress(true);
+  updateMediaSession();
+  if (autoplay) startPlayback();
+}
+
+/* ---------- 播放引擎 ---------- */
+function setPlayingUI() {
+  var btn = $("listenBtn");
+  btn.textContent = playing ? "停" : "听";
+  btn.classList.toggle("playing", playing);
+  if (playing && cur) {
+    $("nowLine").textContent = "正在朗读：" + cur.chapters[curChapter].title +
+      (lastSource ? " · " + lastSource : "");
+  } else if (cur) {
+    $("nowLine").textContent = "已暂停在：" + cur.chapters[curChapter].title + "，点「听」继续";
+  }
+  updateMini();
+}
+function stopPlayback() {
+  playing = false;
+  playToken++;
+  pool.forEach(function (slot) {
+    clearTimeout(slot.tailTimer); slot.tailTimer = null;
+    try { slot.el.pause(); } catch (e) {}
+    if (slot.state === "playing") clearSlot(slot); // 恢复时从句首重读
+  });
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+  setPlayingUI();
+  saveProgress(true);
+}
+function collectUpcoming(fromSentence, fromChunk, count) {
+  var texts = [];
+  var chapter = curChapter, data = playData, s = fromSentence, c = fromChunk;
+  while (texts.length < count) {
+    if (s >= data.flat.length) {
+      chapter++;
+      if (chapter >= cur.chapters.length) break;
+      data = chapterSentences(chapter);
+      s = 0; c = 0;
+      continue;
+    }
+    var chunks = chunkForTts(data.flat[s].text);
+    while (c < chunks.length && texts.length < count) texts.push(chunks[c++]);
+    s++; c = 0;
+  }
+  return texts;
+}
+function startPlayback() {
+  if (!cur) return;
+  playData = chapterSentences(curChapter);
+  if (!playData.flat.length) return;
+  if (curSentence >= playData.flat.length) {
+    if (curChapter < cur.chapters.length - 1) { gotoChapter(curChapter + 1, 0, true); }
+    else { gotoChapter(0, 0, true); } // 听完了再点，从头开始
+    return;
+  }
+  followReading = true;
+  miniDismissed = false;
+  playing = true;
+  var token = ++playToken;
+  if (inReader) {
+    if (viewChapter !== curChapter) { viewChapter = curChapter; renderChapter(); }
+    goToSentencePage(curSentence, true);
+    highlight();
+  }
+  setPlayingUI();
+  function begin() {
+    if (!playing || token !== playToken) return;
+    var upcoming = collectUpcoming(curSentence, 0, 4);
+    prunePool(upcoming);
+    ensurePrefetch(upcoming.slice(1));
+    playSentence(token);
+  }
+  /* 先等播放器解锁完成再分配句子，避免解锁的静音播放把第一句顶掉 */
+  if (!poolUnlocked) unlockPool().then(begin); else begin();
+}
+function playSentence(token) {
+  if (!playing || token !== playToken || !cur) return;
+  if (timerDeadline && Date.now() >= timerDeadline) {
+    stopPlayback(); toast("定时关闭：已停止朗读"); return;
+  }
+  if (curSentence >= playData.flat.length) {
+    if (timerChapterEnd) {
+      timerChapterEnd = false; settings.timer = 0; saveSettings(); renderTimerChips();
+      stopPlayback(); toast("本章读完，已停止朗读"); return;
+    }
+    if (curChapter < cur.chapters.length - 1) {
+      curChapter++;
+      curSentence = 0;
+      playData = chapterSentences(curChapter);
+      saveProgress(true);
+      updateMediaSession();
+      if (inReader && followReading) {
+        viewChapter = curChapter;
+        renderChapter();
+        pageIndex = 0;
+        applyPage(true);
+      } else if (!inReader) {
+        viewChapter = curChapter;
+      }
+      playSentence(token);
+    } else {
+      stopPlayback(); toast("这本书听完了");
+    }
+    return;
+  }
+  highlight();
+  saveProgress();
+  setPlayingUI();
+  var sentence = playData.flat[curSentence];
+  var chunks = chunkForTts(sentence.text);
+  ensurePrefetch(collectUpcoming(curSentence, 1, 3));
+  var ci = 0;
+  function nextChunk() {
+    if (!playing || token !== playToken) return;
+    if (ci >= chunks.length) {
+      var prevPara = sentence.para;
+      curSentence++;
+      ensurePrefetch(collectUpcoming(curSentence, 0, 3));
+      /* 句间隔：默认微微间隔；换段稍长一点，换章再长一点，像真人朗读 */
+      var extra = 0, delay;
+      if (curSentence < playData.flat.length) {
+        if (playData.flat[curSentence].para !== prevPara) extra = 0.15;
+        delay = (settings.gap + extra) * 1000;
+      } else if (curChapter < cur.chapters.length - 1 && !timerChapterEnd) {
+        delay = (settings.gap + 0.35) * 1000;
+      } else {
+        delay = 0;
+      }
+      if (delay > 0) {
+        setTimeout(function () {
+          if (playing && token === playToken) playSentence(token);
+        }, delay);
+      } else {
+        playSentence(token);
+      }
+      return;
+    }
+    var text = chunks[ci++];
+    ensurePrefetch(collectUpcoming(curSentence, ci, 3));
+    playUnit(text, token).then(function () {
+      setPlayingUI();
+      if (ci < chunks.length) {
+        /* 长句中间按逗号分段，段间停顿比句间更短 */
+        var d = Math.min(settings.gap * 0.5, 0.15) * 1000;
+        if (d > 0) setTimeout(nextChunk, d); else nextChunk();
+      } else {
+        nextChunk();
+      }
+    }).catch(function () {
+      if (token !== playToken) return;
+      stopPlayback();
+      toast("语音连不上：检查网络，或在设置里换系统语音");
+      updateVoiceStatus(true);
+    });
+  }
+  nextChunk();
+}
+function stepSentence(delta) {
+  if (!cur) return;
+  playData = chapterSentences(curChapter);
+  var target = curSentence + delta;
+  if (target < 0) {
+    if (curChapter === 0) return;
+    curChapter--;
+    playData = chapterSentences(curChapter);
+    curSentence = Math.max(0, playData.flat.length - 1);
+  } else if (target >= playData.flat.length) {
+    if (curChapter >= cur.chapters.length - 1) return;
+    gotoChapter(curChapter + 1, 0, playing);
+    return;
+  } else {
+    curSentence = target;
+  }
+  followReading = true;
+  if (inReader) {
+    if (viewChapter !== curChapter) { viewChapter = curChapter; renderChapter(); }
+    goToSentencePage(curSentence, true);
+    highlight();
+  }
+  saveProgress(true);
+  updateMediaSession();
+  if (playing) startPlayback();
+}
+function updateMediaSession() {
+  if (!("mediaSession" in navigator) || !cur) return;
+  try {
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: cur.chapters[curChapter] ? cur.chapters[curChapter].title : cur.title,
+      artist: cur.title, album: "听书"
+    });
+    navigator.mediaSession.setActionHandler("play", function () { startPlayback(); });
+    navigator.mediaSession.setActionHandler("pause", function () { stopPlayback(); });
+    navigator.mediaSession.setActionHandler("nexttrack", function () { stepSentence(1); });
+    navigator.mediaSession.setActionHandler("previoustrack", function () { stepSentence(-1); });
+  } catch (e) {}
+}
+
+/* ---------- 定时关闭 ---------- */
+function applyTimer() {
+  timerChapterEnd = settings.timer === -1;
+  timerDeadline = settings.timer > 0 ? Date.now() + settings.timer * 60000 : 0;
+  clearInterval(timerTick);
+  updateTimerLine();
+  if (timerDeadline) {
+    timerTick = setInterval(function () {
+      updateTimerLine();
+      if (Date.now() >= timerDeadline) {
+        clearInterval(timerTick);
+        if (playing) { stopPlayback(); toast("定时关闭：已停止朗读"); }
+        settings.timer = 0; timerDeadline = 0; saveSettings(); renderTimerChips(); updateTimerLine();
+      }
+    }, 1000);
+  }
+}
+function updateTimerLine() {
+  var el = $("timerLine");
+  if (timerChapterEnd) { el.textContent = "⏲ 本章读完停"; return; }
+  if (timerDeadline) {
+    var remain = Math.max(0, timerDeadline - Date.now());
+    var mm = Math.floor(remain / 60000), ss = Math.floor(remain % 60000 / 1000);
+    el.textContent = "⏲ " + mm + ":" + String(ss).padStart(2, "0") + " 后停";
+    return;
+  }
+  el.textContent = "";
+}
+
+/* ---------- 设置面板 ---------- */
+function renderVoiceChips() {
+  var wrap = $("voiceChips");
+  wrap.innerHTML = "";
+  VOICES.forEach(function (v) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "chip" + (settings.voice === v.id ? " on" : "");
+    b.textContent = v.label;
+    b.addEventListener("click", function () {
+      settings.voice = v.id; saveSettings(); renderVoiceChips(); updateVoiceStatus();
+      clearPool();
+      if (playing) startPlayback();
+    });
+    wrap.appendChild(b);
+  });
+}
+function renderGapChips() {
+  var wrap = $("gapChips");
+  wrap.innerHTML = "";
+  GAPS.forEach(function (g) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "chip" + (settings.gap === g.v ? " on" : "");
+    b.textContent = g.label;
+    b.addEventListener("click", function () {
+      settings.gap = g.v; saveSettings(); renderGapChips();
+    });
+    wrap.appendChild(b);
+  });
+}
+function renderTimerChips() {
+  var wrap = $("timerChips");
+  wrap.innerHTML = "";
+  TIMERS.forEach(function (t) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "chip" + (settings.timer === t.v ? " on" : "");
+    b.textContent = t.label;
+    b.addEventListener("click", function () {
+      settings.timer = t.v; saveSettings(); renderTimerChips(); applyTimer();
+      if (t.v > 0) toast(t.v + " 分钟后自动停止");
+      if (t.v === -1) toast("本章读完自动停止");
+    });
+    wrap.appendChild(b);
+  });
+}
+function updateVoiceStatus(failedAll) {
+  var el = $("voiceStatus");
+  var voiceLabel = (VOICES.filter(function (v) { return v.id === settings.voice; })[0] || {}).label || "";
+  var down = Object.keys(channelDown);
+  var html = "当前音色：<b>" + voiceLabel + "</b>。";
+  if (lastSource) html += "最近实际发声通道：<span class='ok'>" + lastSource + "</span>。";
+  if (down.length) {
+    var names = { "baidu0": "百度女声", "baidu1": "百度男声", "google": "谷歌女声",
+      "edge-xiaoxiao": "Edge 晓晓", "edge-yunxi": "Edge 云希" };
+    html += "本次打开期间连不上的通道：" + down.map(function (d) { return names[d] || d; }).join("、") +
+      "（已自动跳过，关掉重开会重试）。";
+  }
+  if (failedAll) html += "<span class='bad'>刚才所有通道都失败了</span>，检查网络后再试。";
+  el.innerHTML = html;
+}
+function openSheet(maskId, sheetId) { $(maskId).classList.remove("hidden"); $(sheetId).classList.remove("hidden"); }
+function closeSheet(maskId, sheetId) { $(maskId).classList.add("hidden"); $(sheetId).classList.add("hidden"); }
+function openSettings() {
+  renderVoiceChips(); renderGapChips(); renderTimerChips(); updateVoiceStatus();
+  $("rateRange").value = settings.rate;
+  $("rateOut").textContent = Number(settings.rate).toFixed(1) + "×";
+  $("fontRange").value = settings.font;
+  $("fontOut").textContent = settings.font;
+  $("nightChip").classList.toggle("on", settings.night);
+  openSheet("setMask", "setSheet");
+}
+function openToc() {
+  if (!cur) return;
+  var body = $("tocBody");
+  body.innerHTML = "";
+  cur.chapters.forEach(function (ch, i) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "toc-item" + (i === curChapter ? " cur" : "");
+    var t = document.createElement("span"); t.textContent = ch.title;
+    var n = document.createElement("span"); n.className = "n"; n.textContent = (i + 1) + "";
+    b.appendChild(t); b.appendChild(n);
+    b.addEventListener("click", function () {
+      closeSheet("tocMask", "tocSheet");
+      gotoChapter(i, 0, playing);
+    });
+    body.appendChild(b);
+  });
+  openSheet("tocMask", "tocSheet");
+  var curEl = body.querySelector(".toc-item.cur");
+  if (curEl) curEl.scrollIntoView({ block: "center" });
+}
+function applyNight() {
+  document.body.classList.toggle("night", settings.night);
+  $("nightLabel").textContent = settings.night ? "日间" : "夜间";
+  applyThemeColor();
+}
+
+/* ---------- 事件绑定 ---------- */
+$("addBtn").addEventListener("click", function () { $("fileInput").click(); });
+$("fileInput").addEventListener("change", function (ev) {
+  var file = ev.target.files && ev.target.files[0];
+  ev.target.value = "";
+  if (!file) return;
+  toast("正在解析《" + file.name + "》…");
+  parseBookFile(file).then(function (parsed) {
+    var total = parsed.chapters.reduce(function (a, c) { return a + c.text.length; }, 0);
+    var book = {
+      id: "b" + Date.now() + Math.random().toString(36).slice(2, 8),
+      title: parsed.title, author: parsed.author, format: parsed.format,
+      cover: parsed.cover || null,
+      chapters: parsed.chapters, totalChars: total,
+      createdAt: Date.now(), lastReadAt: Date.now(),
+      progress: { chapter: 0, sentence: 0 }
+    };
+    return putBook(book).then(function () {
+      books.push(book);
+      renderShelf();
+      toast("已加入书架：" + book.title + "（" + book.chapters.length + " 章）");
+      openBook(book);
+    });
+  }).catch(function (err) {
+    toast(err && err.message ? err.message : "这本书没读出来，换个文件试试");
+  });
+});
+$("backBtn").addEventListener("click", backToShelf);
+$("prevPageBtn").addEventListener("click", function () { flipPage(-1); });
+$("nextPageBtn").addEventListener("click", function () { flipPage(1); });
+$("followBtn").addEventListener("click", function () {
+  followReading = true;
+  if (viewChapter !== curChapter) { viewChapter = curChapter; renderChapter(); }
+  goToSentencePage(curSentence, true);
+  updateFollowPill();
+});
+$("overviewCard").addEventListener("click", function () {
+  var target = (playing && cur) ? cur : sortedBooks()[0];
+  if (target) openBook(target);
+});
+$("miniPlayer").addEventListener("click", function () { if (cur) openBook(cur); });
+$("miniPlay").addEventListener("click", function (ev) {
+  ev.stopPropagation();
+  if (!cur) return;
+  if (playing) stopPlayback(); else startPlayback();
+});
+$("miniClose").addEventListener("click", function (ev) {
+  ev.stopPropagation();
+  stopPlayback();
+  miniDismissed = true;
+  updateMini();
+});
+$("listenBtn").addEventListener("click", function () {
+  if (playing) stopPlayback(); else startPlayback();
+});
+$("prevChapBtn").addEventListener("click", function () { gotoChapter(curChapter - 1, 0, playing); });
+$("nextChapBtn").addEventListener("click", function () { gotoChapter(curChapter + 1, 0, playing); });
+$("prevSentBtn").addEventListener("click", function () { stepSentence(-1); });
+$("nextSentBtn").addEventListener("click", function () { stepSentence(1); });
+/* 翻页：点左右两侧 / 左右滑动 / 方向键，中间点句跳转 */
+var suppressTap = false, swipeStart = null;
+$("pageViewport").addEventListener("click", function (ev) {
+  if (suppressTap) return;
+  var rect = $("pageViewport").getBoundingClientRect();
+  var ratio = (ev.clientX - rect.left) / rect.width;
+  if (ratio < 0.28) flipPage(-1);
+  else if (ratio > 0.72) flipPage(1);
+});
+$("pageViewport").addEventListener("pointerdown", function (ev) {
+  swipeStart = { x: ev.clientX, y: ev.clientY };
+});
+$("pageViewport").addEventListener("pointerup", function (ev) {
+  if (!swipeStart) return;
+  var dx = ev.clientX - swipeStart.x, dy = ev.clientY - swipeStart.y;
+  swipeStart = null;
+  if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+    suppressTap = true;
+    setTimeout(function () { suppressTap = false; }, 350);
+    flipPage(dx < 0 ? 1 : -1);
+  }
+});
+$("pageViewport").addEventListener("pointercancel", function () { swipeStart = null; });
+document.addEventListener("keydown", function (ev) {
+  if (!inReader) return;
+  var tag = (ev.target && ev.target.tagName) || "";
+  if (tag === "INPUT" || tag === "TEXTAREA") return;
+  if (!$("setSheet").classList.contains("hidden") ||
+      !$("tocSheet").classList.contains("hidden")) return;
+  if (ev.key === "ArrowRight" || ev.key === "PageDown") { ev.preventDefault(); flipPage(1); }
+  else if (ev.key === "ArrowLeft" || ev.key === "PageUp") { ev.preventDefault(); flipPage(-1); }
+  else if (ev.key === " " && tag !== "BUTTON") {
+    ev.preventDefault();
+    if (playing) stopPlayback(); else startPlayback();
+  }
+});
+var resizeTimer = null;
+window.addEventListener("resize", function () {
+  if (!inReader || !cur) return;
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(function () {
+    var keepIdx = firstSentenceOnPage(pageIndex);
+    layoutPages();
+    pageIndex = pageOfSentenceIdx(keepIdx);
+    applyPage(false);
+    highlight();
+  }, 150);
+});
+$("tocBtn").addEventListener("click", openToc);
+$("tocClose").addEventListener("click", function () { closeSheet("tocMask", "tocSheet"); });
+$("tocMask").addEventListener("click", function () { closeSheet("tocMask", "tocSheet"); });
+$("readerSettingsBtn").addEventListener("click", openSettings);
+$("shelfSettingsBtn").addEventListener("click", openSettings);
+$("setClose").addEventListener("click", function () { closeSheet("setMask", "setSheet"); });
+$("setMask").addEventListener("click", function () { closeSheet("setMask", "setSheet"); });
+$("nightBtn").addEventListener("click", function () {
+  settings.night = !settings.night; saveSettings(); applyNight();
+});
+$("nightChip").addEventListener("click", function () {
+  settings.night = !settings.night; saveSettings(); applyNight();
+  $("nightChip").classList.toggle("on", settings.night);
+});
+$("rateRange").addEventListener("input", function (ev) {
+  settings.rate = Number(ev.target.value);
+  $("rateOut").textContent = settings.rate.toFixed(1) + "×";
+  pool.forEach(function (slot) {
+    slot.el.playbackRate = settings.rate;
+    if (slot.state === "playing") scheduleTail(slot);
+  });
+  saveSettings();
+});
+$("fontRange").addEventListener("input", function (ev) {
+  settings.font = Number(ev.target.value);
+  $("fontOut").textContent = settings.font;
+  saveSettings();
+  var keepIdx = inReader && cur ? firstSentenceOnPage(pageIndex) : 0;
+  document.querySelectorAll(".para").forEach(function (p) { p.style.fontSize = settings.font + "px"; });
+  if (inReader && cur) {
+    layoutPages();
+    pageIndex = pageOfSentenceIdx(keepIdx);
+    applyPage(false);
+    highlight();
+  }
+});
+$("testVoiceBtn").addEventListener("click", function () {
+  var btn = $("testVoiceBtn");
+  btn.disabled = true;
+  btn.textContent = "正在合成…";
+  var wasPlaying = playing;
+  if (wasPlaying) stopPlayback();
+  clearPool();
+  var token = ++playToken;
+  speakChunk("你好，这是听书语音测试。听到这句话，说明直连语音已经连通。", token)
+    .then(function (source) {
+      $("voiceStatus").innerHTML = "<span class='ok'>测试成功</span>：刚才实际发声的是 <b>" +
+        (source || lastSource) + "</b>，这条通道在你的网络下是通的。";
+    })
+    .catch(function () {
+      $("voiceStatus").innerHTML = "<span class='bad'>测试失败</span>：当前音色的所有通道都没连上，" +
+        "检查网络，或换「系统语音」再测。";
+    })
+    .then(function () {
+      btn.disabled = false;
+      btn.textContent = "▶ 测试当前音色";
+    });
+});
+pool.forEach(function (slot) {
+  slot.el.addEventListener("ratechange", function () {
+    if (slot.el.playbackRate !== settings.rate && !slot.el.paused) {
+      slot.el.playbackRate = settings.rate;
+    }
+  });
+});
+document.addEventListener("visibilitychange", function () {
+  if (document.hidden) saveProgress(true);
+});
+window.addEventListener("pagehide", function () { saveProgress(true); });
+if ("speechSynthesis" in window) speechSynthesis.getVoices();
+
+/* ---------- 启动 ---------- */
+applyNight();
+allBooks().then(function (list) {
+  books = list || [];
+  renderShelf();
+  $("loading").classList.add("hidden");
+  $("shelfView").classList.remove("hidden");
+}).catch(function () {
+  $("loading").textContent = "书架打开失败：此浏览器可能禁用了本地存储，请用 Safari 打开";
+});
+</script>
+</body>
+</html>
